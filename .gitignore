@@ -1,0 +1,11 @@
+node_modules/
+backend/node_modules/
+backend/data/
+coverage/
+tmp/
+output/
+.artifacts/
+.codex
+.superpowers/
+.venv-imagegen/
+.DS_Store

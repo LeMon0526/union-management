@@ -1,0 +1,28 @@
+{
+  "name": "backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "build": "node -e \"console.log('No backend build step configured yet.')\"",
+    "test": "vitest run --pool=threads",
+    "lint": "eslint src tests scripts",
+    "db:init": "node scripts/init-db.js",
+    "db:seed": "node scripts/init-db.js --with-seed",
+    "db:reset": "node scripts/init-db.js --reset --with-seed"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.9.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.38.0",
+    "eslint": "^9.38.0",
+    "globals": "^16.4.0",
+    "supertest": "^7.1.0",
+    "vitest": "^3.1.1"
+  }
+}
