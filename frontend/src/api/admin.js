@@ -32,6 +32,11 @@ export function createAdminApi(source = {}) {
       }),
     getActivityRegistrations: (activityId, query = {}) =>
       request(`/api/admin/activities/${activityId}/registrations`, { params: query }),
+    exportActivityRegistrations: (activityId, query = {}) =>
+      request(`/api/admin/activities/${activityId}/registrations/export`, {
+        params: query,
+        responseType: 'blobWithResponse'
+      }),
     getActivitySignins: (activityId, query = {}) =>
       request(`/api/admin/activities/${activityId}/signins`, { params: query }),
     getPointsRules: () => request('/api/admin/points/rules'),

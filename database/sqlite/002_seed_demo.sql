@@ -6,12 +6,12 @@ INSERT INTO department (id, name, code, status, sort) VALUES
   (1, '综合办公室', 'office', 'enabled', 1),
   (2, '生产保障部', 'production', 'enabled', 2);
 
-INSERT INTO user (id, name, mobile, employee_no, department_id, avatar_url, status, last_login_at) VALUES
-  (1, '系统管理员', '13900000001', 'admin01', 1, '/avatars/admin.png', 'enabled', '2026-03-31 09:00:00'),
-  (2, '张三', '13900000002', 'member01', 1, '/avatars/member01.png', 'enabled', '2026-03-31 09:10:00'),
-  (3, '李四', '13900000003', 'member02', 2, '/avatars/member02.png', 'enabled', '2026-03-31 09:20:00'),
-  (4, '王五', '13900000004', 'member03', 2, '/avatars/member03.png', 'enabled', '2026-03-31 09:30:00'),
-  (5, '赵六', '13900000005', 'member04', 1, '/avatars/member04.png', 'enabled', '2026-03-31 09:40:00');
+INSERT INTO user (id, name, mobile, identity_card, employee_no, department_id, avatar_url, status, last_login_at) VALUES
+  (1, '系统管理员', '13900000001', '310101198001010011', 'admin01', 1, '/avatars/admin.png', 'enabled', '2026-03-31 09:00:00'),
+  (2, '张三', '13900000002', '310101199001010022', 'member01', 1, '/avatars/member01.png', 'enabled', '2026-03-31 09:10:00'),
+  (3, '李四', '13900000003', '310101199102020033', 'member02', 2, '/avatars/member02.png', 'enabled', '2026-03-31 09:20:00'),
+  (4, '王五', '13900000004', '310101199203030044', 'member03', 2, '/avatars/member03.png', 'enabled', '2026-03-31 09:30:00'),
+  (5, '赵六', '13900000005', '310101199304040055', 'member04', 1, '/avatars/member04.png', 'enabled', '2026-03-31 09:40:00');
 
 INSERT INTO user_role (user_id, role_id) VALUES
   (1, 2),

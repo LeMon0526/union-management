@@ -20,6 +20,7 @@ import {
   findAdminRewardRedemptions,
   findAdminRewards,
   findActivityFeedbacksForAdmin,
+  findActivityRegistrationExportRowsForAdmin,
   findAdminActivities,
   findAdminFeedbackDetail,
   findAdminFeedbackMedia,
@@ -51,6 +52,7 @@ import {
   updateMemberPointsAccountForAdmin,
   upsertActivityPointsRule
 } from './admin.repository.js';
+import * as XLSX from 'xlsx';
 
 function parsePagination(query) {
   const page = Number.parseInt(query.page ?? '1', 10);
@@ -71,6 +73,42 @@ function createHttpError(statusCode, message) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+function formatExportTimestamp(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+    pad(date.getHours()),
+    pad(date.getMinutes())
+  ].join('');
+}
+
+function sanitizeExportFilenamePart(value) {
+  return String(value ?? '活动')
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 80) || '活动';
+}
+
+function formatStatus(value, labels) {
+  return labels[value] ?? value ?? '';
+}
+
+function buildWorkbookBuffer(sheetName, rows) {
+  const worksheet = XLSX.utils.json_to_sheet(rows, { skipHeader: false });
+  const workbook = XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+
+  return XLSX.write(workbook, {
+    bookType: 'xlsx',
+    type: 'buffer'
+  });
 }
 
 function writeOperationLog(db, { module, bizId, action, operatorId, detail }) {
@@ -992,6 +1030,8 @@ export function getAdminActivityRegistrations(db, activityId, query) {
       userId: row.user_id,
       userName: row.user_name,
       mobile: row.mobile,
+      identityCard: row.identity_card,
+      employeeNo: row.employee_no,
       departmentName: row.department_name,
       registrationStatus: row.status,
       registeredAt: row.registered_at,
@@ -1005,6 +1045,61 @@ export function getAdminActivityRegistrations(db, activityId, query) {
     page: pagination.page,
     pageSize: pagination.pageSize,
     total: result.total
+  };
+}
+
+export function exportAdminActivityRegistrations(db, activityId, query, env) {
+  const numericActivityId = Number.parseInt(activityId, 10);
+
+  if (Number.isNaN(numericActivityId) || numericActivityId <= 0) {
+    throw createHttpError(400, 'Invalid activity id');
+  }
+
+  const activity = findActivityByIdForAdmin(db, numericActivityId);
+
+  if (!activity) {
+    throw createHttpError(404, 'Activity not found');
+  }
+
+  const rows = findActivityRegistrationExportRowsForAdmin(db, {
+    activityId: numericActivityId,
+    status: query.status,
+    keyword: query.keyword?.trim()
+  });
+  const exportedRows = rows.map((row, index) => ({
+    序号: index + 1,
+    姓名: row.user_name ?? '',
+    电话: row.mobile ?? '',
+    身份证: row.identity_card ?? '',
+    工号: row.employee_no ?? '',
+    部门: row.department_name ?? '',
+    报名状态: formatStatus(row.status, {
+      registered: '已报名',
+      signed_in: '已签到',
+      cancelled: '已取消'
+    }),
+    签到状态: formatStatus(row.signin_status ?? 'not_signed_in', {
+      success: '已签到',
+      not_signed_in: '未签到'
+    }),
+    反馈状态: formatStatus(row.feedback_status ?? 'not_submitted', {
+      approved: '已通过',
+      pending: '待审核',
+      rejected: '已驳回',
+      not_submitted: '未提交'
+    }),
+    报名时间: row.registered_at ?? '',
+    签到时间: row.signin_at ?? '',
+    取消时间: row.cancelled_at ?? '',
+    取消原因: row.cancel_reason ?? ''
+  }));
+  const now = resolveCurrentDate(env);
+  const filename = `${sanitizeExportFilenamePart(activity.title)}-报名名单-${formatExportTimestamp(now)}.xlsx`;
+  const buffer = buildWorkbookBuffer('报名名单', exportedRows);
+
+  return {
+    filename,
+    buffer
   };
 }
 

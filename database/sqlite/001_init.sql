@@ -25,6 +25,7 @@ CREATE TABLE user (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   mobile TEXT,
+  identity_card TEXT,
   employee_no TEXT,
   department_id INTEGER,
   avatar_url TEXT,
@@ -36,6 +37,7 @@ CREATE TABLE user (
 );
 
 CREATE INDEX idx_user_mobile ON user(mobile);
+CREATE INDEX idx_user_identity_card ON user(identity_card);
 CREATE INDEX idx_user_employee_no ON user(employee_no);
 CREATE INDEX idx_user_department_id ON user(department_id);
 

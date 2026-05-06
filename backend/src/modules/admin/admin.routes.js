@@ -6,6 +6,7 @@ import {
   createApproveActivityFeedbackHandler,
   createCreateAdminActivityHandler,
   createCreateAdminRewardHandler,
+  createExportAdminActivityRegistrationsHandler,
   createGetAdminActivityDetailHandler,
   createGetAdminActivityPointsRulesHandler,
   createGetAdminActivityFeedbacksHandler,
@@ -39,6 +40,10 @@ export function createAdminRouter() {
   router.post('/activities', createCreateAdminActivityHandler());
   router.get('/activities/:activityId', createGetAdminActivityDetailHandler());
   router.put('/activities/:activityId', createUpdateAdminActivityHandler());
+  router.get(
+    '/activities/:activityId/registrations/export',
+    createExportAdminActivityRegistrationsHandler()
+  );
   router.get('/activities/:activityId/registrations', createGetAdminActivityRegistrationsHandler());
   router.get('/activities/:activityId/signins', createGetAdminActivitySigninsHandler());
   router.get('/activities/:activityId/feedbacks', createGetAdminActivityFeedbacksHandler());

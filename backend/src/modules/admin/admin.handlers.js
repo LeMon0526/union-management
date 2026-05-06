@@ -3,6 +3,7 @@ import {
   approveRewardRedemption,
   createAdminActivityRecord,
   createAdminRewardRecord,
+  exportAdminActivityRegistrations,
   getAdminActivityDetail,
   getAdminActivityPointsRules,
   getAdminActivityRegistrations,
@@ -25,6 +26,10 @@ import {
   updateAdminActivityPointsRule,
   updateAdminPointsRule
 } from './admin.service.js';
+
+function encodeDownloadFilename(filename) {
+  return `attachment; filename="registrations.xlsx"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
 
 export function createListAdminActivitiesHandler() {
   return (req, res, next) => {
@@ -165,6 +170,28 @@ export function createGetAdminActivityRegistrationsHandler() {
         req.query
       );
       res.status(200).json(payload);
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export function createExportAdminActivityRegistrationsHandler() {
+  return (req, res, next) => {
+    try {
+      const payload = exportAdminActivityRegistrations(
+        req.app.locals.db,
+        req.params.activityId,
+        req.query,
+        req.app.locals.env
+      );
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader('Content-Disposition', encodeDownloadFilename(payload.filename));
+      res.status(200).send(payload.buffer);
     } catch (error) {
       next(error);
     }

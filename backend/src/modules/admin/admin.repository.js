@@ -43,6 +43,26 @@ function buildAdminFeedbacksWhereClause({ activityId, reviewStatus, keyword }) {
   };
 }
 
+function buildActivityRegistrationsWhereClause({ activityId, status, keyword }) {
+  const clauses = ['ar.activity_id = ?'];
+  const params = [activityId];
+
+  if (status) {
+    clauses.push('ar.status = ?');
+    params.push(status);
+  }
+
+  if (keyword) {
+    clauses.push('(u.name LIKE ? OR u.mobile LIKE ? OR u.identity_card LIKE ?)');
+    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+  }
+
+  return {
+    clause: `WHERE ${clauses.join(' AND ')}`,
+    params
+  };
+}
+
 export function findAdminActivities(db, { keyword, status, signupStatus, limit, offset }) {
   const { clause, params } = buildAdminActivitiesWhereClause({
     keyword,
@@ -377,20 +397,11 @@ export function findActivityRegistrationsForAdmin(
   db,
   { activityId, status, keyword, limit, offset }
 ) {
-  const clauses = ['ar.activity_id = ?'];
-  const params = [activityId];
-
-  if (status) {
-    clauses.push('ar.status = ?');
-    params.push(status);
-  }
-
-  if (keyword) {
-    clauses.push('(u.name LIKE ? OR u.mobile LIKE ?)');
-    params.push(`%${keyword}%`, `%${keyword}%`);
-  }
-
-  const whereClause = `WHERE ${clauses.join(' AND ')}`;
+  const { clause: whereClause, params } = buildActivityRegistrationsWhereClause({
+    activityId,
+    status,
+    keyword
+  });
 
   const totalRow = db
     .prepare(
@@ -416,6 +427,8 @@ export function findActivityRegistrationsForAdmin(
           ar.cancel_reason,
           u.name AS user_name,
           u.mobile,
+          u.identity_card,
+          u.employee_no,
           d.name AS department_name,
           sr.id AS signin_record_id,
           sr.status AS signin_status,
@@ -447,6 +460,52 @@ export function findActivityRegistrationsForAdmin(
     total: totalRow.total,
     rows
   };
+}
+
+export function findActivityRegistrationExportRowsForAdmin(db, { activityId, status, keyword }) {
+  const { clause: whereClause, params } = buildActivityRegistrationsWhereClause({
+    activityId,
+    status,
+    keyword
+  });
+
+  return db
+    .prepare(
+      `
+        SELECT
+          ar.id,
+          ar.user_id,
+          ar.status,
+          ar.registered_at,
+          ar.cancelled_at,
+          ar.cancel_reason,
+          u.name AS user_name,
+          u.mobile,
+          u.identity_card,
+          u.employee_no,
+          d.name AS department_name,
+          sr.status AS signin_status,
+          sr.signin_at,
+          (
+            SELECT af.review_status
+            FROM activity_feedback af
+            WHERE af.registration_id = ar.id
+              AND af.deleted_at IS NULL
+            ORDER BY af.revision_no DESC, af.id DESC
+            LIMIT 1
+          ) AS feedback_status
+        FROM activity_registration ar
+        INNER JOIN user u
+          ON u.id = ar.user_id
+        LEFT JOIN department d
+          ON d.id = u.department_id
+        LEFT JOIN activity_signin_record sr
+          ON sr.registration_id = ar.id
+        ${whereClause}
+        ORDER BY ar.registered_at ASC, ar.id ASC
+      `
+    )
+    .all(...params);
 }
 
 export function findAdminRewards(db, { keyword, status, limit, offset }) {

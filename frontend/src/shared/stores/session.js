@@ -34,7 +34,11 @@ const demoUsers = [
 const userById = new Map(demoUsers.map((user) => [user.userId, user]));
 
 function getDefaultStorage() {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (
+    typeof window === 'undefined' ||
+    !window.localStorage ||
+    typeof window.localStorage.getItem !== 'function'
+  ) {
     return null;
   }
 
@@ -42,7 +46,8 @@ function getDefaultStorage() {
 }
 
 function getInitialUserId(storage) {
-  const storedUserId = storage?.getItem(STORAGE_KEY);
+  const storedUserId =
+    typeof storage?.getItem === 'function' ? storage.getItem(STORAGE_KEY) : null;
 
   if (storedUserId && userById.has(storedUserId)) {
     return storedUserId;
@@ -70,7 +75,9 @@ export function createSessionStore({ storage = getDefaultStorage() } = {}) {
 
   function persistUserId(userId) {
     selectedUserId.value = userId;
-    storage?.setItem(STORAGE_KEY, userId);
+    if (typeof storage?.setItem === 'function') {
+      storage.setItem(STORAGE_KEY, userId);
+    }
     notify();
   }
 
@@ -84,7 +91,9 @@ export function createSessionStore({ storage = getDefaultStorage() } = {}) {
 
   function clearUserId() {
     persistUserId(DEFAULT_USER_ID);
-    storage?.removeItem(STORAGE_KEY);
+    if (typeof storage?.removeItem === 'function') {
+      storage.removeItem(STORAGE_KEY);
+    }
   }
 
   function subscribe(listener) {

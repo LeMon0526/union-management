@@ -104,6 +104,37 @@ async function readResponseBody(response) {
   return rawBody;
 }
 
+async function readTypedResponseBody(response, responseType) {
+  if (responseType === 'blobWithResponse') {
+    return {
+      body: {
+        blob: await response.blob(),
+        response
+      },
+      response
+    };
+  }
+
+  if (responseType === 'blob') {
+    return {
+      body: await response.blob(),
+      response
+    };
+  }
+
+  if (responseType === 'arrayBuffer') {
+    return {
+      body: await response.arrayBuffer(),
+      response
+    };
+  }
+
+  return {
+    body: await readResponseBody(response),
+    response
+  };
+}
+
 function extractErrorDetail(body) {
   if (body == null) {
     return null;
@@ -156,12 +187,14 @@ export function createHttpClient({ baseUrl = '', fetchImpl = globalThis.fetch, g
     const userId = typeof getUserId === 'function' ? getUserId() : getUserId;
     const requestOptions = { ...options };
     const query = serializeQueryParams(requestOptions.params);
+    const responseType = requestOptions.responseType;
 
     if (userId !== undefined && userId !== null && userId !== '') {
       headers['x-user-id'] = userId;
     }
 
     delete requestOptions.params;
+    delete requestOptions.responseType;
 
     if (shouldJsonSerializeBody(requestOptions.body)) {
       requestOptions.body = JSON.stringify(requestOptions.body);
@@ -175,7 +208,7 @@ export function createHttpClient({ baseUrl = '', fetchImpl = globalThis.fetch, g
       ...requestOptions,
       headers
     });
-    const body = await readResponseBody(response);
+    const { body } = await readTypedResponseBody(response, responseType);
 
     if (!response.ok) {
       throw createHttpError(response, body);

@@ -1,9 +1,36 @@
 <template>
-  <MobilePage
-    eyebrow="Admin Activities"
-    title="报名名单"
-    subtitle="这里会展示活动报名和参与进度。"
-  >
+  <MobilePage title="报名名单">
+    <template #header>
+      <p class="admin-activity-registrations-page__eyebrow">
+        Admin Activities
+      </p>
+      <div class="admin-activity-registrations-page__header-row">
+        <div>
+          <h1 class="admin-activity-registrations-page__title">
+            报名名单
+          </h1>
+          <p class="admin-activity-registrations-page__subtitle">
+            这里会展示活动报名和参与进度。
+          </p>
+        </div>
+        <button
+          class="admin-activity-registrations-page__export"
+          type="button"
+          :disabled="loading || exporting"
+          @click="exportRegistrations"
+        >
+          {{ exporting ? '导出中' : '导出报名信息' }}
+        </button>
+      </div>
+    </template>
+
+    <p
+      v-if="exportErrorMessage"
+      class="admin-activity-registrations-page__error"
+    >
+      {{ exportErrorMessage }}
+    </p>
+
     <p
       v-if="loading"
       class="admin-activity-registrations-page__loading"
@@ -81,17 +108,51 @@ const adminApi = createAdminApi({
 
 const items = ref([]);
 const loading = ref(true);
+const exporting = ref(false);
 const errorMessage = ref('');
+const exportErrorMessage = ref('');
+
+function getListQuery() {
+  return {
+    page: 1,
+    pageSize: 20
+  };
+}
+
+function extractDownloadFilename(response) {
+  const disposition = response?.headers?.get?.('content-disposition') ?? '';
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+
+  if (utf8Match?.[1]) {
+    return decodeURIComponent(utf8Match[1]);
+  }
+
+  const quotedMatch = disposition.match(/filename="([^"]+)"/i);
+
+  return quotedMatch?.[1] ?? '报名名单.xlsx';
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 async function loadRegistrations() {
   loading.value = true;
   errorMessage.value = '';
 
   try {
-    const response = await adminApi.getActivityRegistrations(props.route.params.activityId, {
-      page: 1,
-      pageSize: 20
-    });
+    const response = await adminApi.getActivityRegistrations(
+      props.route.params.activityId,
+      getListQuery()
+    );
     items.value = response?.items ?? [];
   } catch (error) {
     items.value = [];
@@ -101,15 +162,63 @@ async function loadRegistrations() {
   }
 }
 
+async function exportRegistrations() {
+  exporting.value = true;
+  exportErrorMessage.value = '';
+
+  try {
+    const payload = await adminApi.exportActivityRegistrations(
+      props.route.params.activityId,
+      getListQuery()
+    );
+    downloadBlob(payload.blob, extractDownloadFilename(payload.response));
+  } catch (error) {
+    exportErrorMessage.value = error.message;
+  } finally {
+    exporting.value = false;
+  }
+}
+
 onMounted(loadRegistrations);
 </script>
 
 <style scoped>
 .admin-activity-registrations-page__loading,
 .admin-activity-registrations-page__error,
+.admin-activity-registrations-page__eyebrow,
 .admin-activity-registrations-page__meta,
-.admin-activity-registrations-page__name {
+.admin-activity-registrations-page__name,
+.admin-activity-registrations-page__subtitle,
+.admin-activity-registrations-page__title {
   margin: 0;
+}
+
+.admin-activity-registrations-page__eyebrow {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-activity-registrations-page__header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-activity-registrations-page__title {
+  color: #0f172a;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.admin-activity-registrations-page__subtitle {
+  margin-top: 0.35rem;
+  color: #64748b;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
 .admin-activity-registrations-page__loading {
@@ -129,6 +238,22 @@ onMounted(loadRegistrations);
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
 }
 
+.admin-activity-registrations-page__export {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.admin-activity-registrations-page__export:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .admin-activity-registrations-page__name {
   color: #0f172a;
   font-size: 1rem;
@@ -136,5 +261,15 @@ onMounted(loadRegistrations);
 
 .admin-activity-registrations-page__meta {
   color: #475569;
+}
+
+@media (max-width: 420px) {
+  .admin-activity-registrations-page__header-row {
+    display: grid;
+  }
+
+  .admin-activity-registrations-page__export {
+    width: 100%;
+  }
 }
 </style>

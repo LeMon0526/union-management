@@ -12,6 +12,9 @@ let activeWrapper = null;
 
 async function flushUi() {
   await Promise.resolve();
+  await Promise.resolve();
+  await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   await nextTick();
 }
 
@@ -386,6 +389,66 @@ test('renders registration list page with member progress fields', async () => {
   expect(wrapper.text()).toContain('已通过');
 });
 
+test('exports registration list from the current registration query', async () => {
+  const fileBlob = new Blob(['xlsx-content'], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+  const clickSpy = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => {});
+
+  globalThis.URL.createObjectURL = vi.fn(() => 'blob:registrations');
+  globalThis.URL.revokeObjectURL = vi.fn();
+  globalThis.fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      createJsonResponse({
+        items: [
+          {
+            registrationId: 1,
+            userId: 2,
+            userName: '张三',
+            mobile: '13900000002',
+            identityCard: '310101199001010022',
+            departmentName: '办公室',
+            registrationStatus: 'registered',
+            registeredAt: '2026-03-01 10:00:00',
+            signinStatus: 'not_signed_in',
+            feedbackStatus: 'not_submitted'
+          }
+        ],
+        page: 1,
+        pageSize: 20,
+        total: 1
+      })
+    )
+    .mockResolvedValueOnce(
+      createBlobResponse(fileBlob, {
+        headers: {
+          'content-disposition':
+            "attachment; filename=\"registrations.xlsx\"; filename*=UTF-8''%E6%98%A5%E5%AD%A3%E5%81%A5%E6%AD%A5%E8%A1%8C-%E6%8A%A5%E5%90%8D%E5%90%8D%E5%8D%95-202604011011.xlsx"
+        }
+      })
+    );
+
+  const { wrapper } = await renderRoute('/admin/activities/1/registrations', { userId: '1' });
+
+  await wrapper.get('button').trigger('click');
+  await flushUi();
+
+  expect(globalThis.fetch).toHaveBeenNthCalledWith(
+    2,
+    '/api/admin/activities/1/registrations/export?page=1&pageSize=20',
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        'x-user-id': '1'
+      })
+    })
+  );
+  expect(clickSpy).toHaveBeenCalledTimes(1);
+  expect(globalThis.URL.createObjectURL).toHaveBeenCalledWith(fileBlob);
+});
+
 test('renders signin list page with signin method and empty state', async () => {
   globalThis.fetch = vi.fn().mockResolvedValueOnce(
     createJsonResponse({
@@ -400,3 +463,15 @@ test('renders signin list page with signin method and empty state', async () => 
 
   expect(wrapper.text()).toContain('暂无签到记录');
 });
+
+function createBlobResponse(blob, { status = 200, statusText = '', headers = {} } = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText,
+    headers: new Headers(headers),
+    async blob() {
+      return blob;
+    }
+  };
+}
