@@ -73,7 +73,7 @@
           驳回原因：{{ feedback.rejectReason }}
         </p>
         <p class="feedback-write__hint">
-          当前为演示素材选择，不包含真实上传。
+          支持 JPG、PNG、WebP 图片，最多 {{ maxImageCount }} 张，单张不超过 {{ maxImageSizeMb }}MB。
         </p>
       </section>
 
@@ -92,43 +92,48 @@
       <section class="feedback-write__panel">
         <div class="feedback-write__section-head">
           <h2 class="feedback-write__section-title">
-            演示图片素材
+            上传图片
           </h2>
-          <span class="feedback-write__section-count">{{ selectedImageIds.length }}/{{ demoImages.length }}</span>
+          <span class="feedback-write__section-count">{{ selectedImages.length }}/{{ maxImageCount }}</span>
         </div>
-        <label
-          v-for="item in demoImages"
-          :key="item.fileId"
-          class="feedback-write__option"
-        >
+        <label class="feedback-write__upload">
           <input
-            v-model="selectedImageIds"
-            :value="item.fileId"
-            type="checkbox"
+            accept="image/jpeg,image/png,image/webp"
+            class="feedback-write__file-input"
+            multiple
+            type="file"
+            @change="handleImageChange"
           >
-          <span>{{ item.label }}</span>
+          <span>选择图片</span>
         </label>
-      </section>
-
-      <section class="feedback-write__panel">
-        <div class="feedback-write__section-head">
-          <h2 class="feedback-write__section-title">
-            演示视频素材
-          </h2>
-          <span class="feedback-write__section-count">{{ selectedVideoIds.length }}/{{ demoVideos.length }}</span>
+        <div
+          v-if="selectedImages.length"
+          class="feedback-write__preview-grid"
+        >
+          <article
+            v-for="item in selectedImages"
+            :key="item.id"
+            class="feedback-write__preview"
+          >
+            <img
+              :alt="item.file.name"
+              class="feedback-write__preview-image"
+              :src="item.previewUrl"
+            >
+            <div class="feedback-write__preview-meta">
+              <span>{{ item.file.name }}</span>
+              <small>{{ formatFileSize(item.file.size) }}</small>
+            </div>
+            <button
+              aria-label="移除图片"
+              class="feedback-write__remove"
+              type="button"
+              @click="removeImage(item.id)"
+            >
+              移除
+            </button>
+          </article>
         </div>
-        <label
-          v-for="item in demoVideos"
-          :key="item.fileId"
-          class="feedback-write__option"
-        >
-          <input
-            v-model="selectedVideoIds"
-            :value="item.fileId"
-            type="checkbox"
-          >
-          <span>{{ item.label }}</span>
-        </label>
       </section>
 
       <button
@@ -145,6 +150,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 
+import { createCommonApi } from '../../../api/common.js';
 import { createMemberApi } from '../../../api/member.js';
 import { RouterLink, useRouter } from '../../../router/index.js';
 import EmptyState from '../../../shared/components/empty-state.vue';
@@ -153,15 +159,10 @@ import StatusBadge from '../../../shared/components/status-badge.vue';
 import { session } from '../../../shared/stores/session.js';
 import { formatFeedbackReviewStatus } from '../../../shared/utils/format.js';
 
-const demoImages = [
-  { fileId: 4, label: '演示图片 1' },
-  { fileId: 6, label: '演示图片 2' }
-];
-
-const demoVideos = [
-  { fileId: 5, label: '演示视频 1' },
-  { fileId: 11, label: '演示视频 2' }
-];
+const maxImageCount = 9;
+const maxImageSize = 5 * 1024 * 1024;
+const maxImageSizeMb = Math.round(maxImageSize / 1024 / 1024);
+const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const props = defineProps({
   route: {
@@ -173,6 +174,9 @@ const props = defineProps({
 const memberApi = createMemberApi({
   getUserId: () => session.selectedUserId.value
 });
+const commonApi = createCommonApi({
+  getUserId: () => session.selectedUserId.value
+});
 
 const router = useRouter();
 const activityId = computed(() => props.route?.params?.activityId);
@@ -182,11 +186,11 @@ const loading = ref(true);
 const submitting = ref(false);
 const errorMessage = ref('');
 const content = ref('');
-const selectedImageIds = ref([]);
-const selectedVideoIds = ref([]);
+const selectedImages = ref([]);
 const mode = ref('create');
 let latestRequestId = 0;
 let latestSubmitRequestId = 0;
+let nextImageId = 1;
 
 const isResubmit = computed(() => mode.value === 'resubmit');
 const isBlocked = computed(() => mode.value === 'blocked');
@@ -219,8 +223,100 @@ const submitButtonLabel = computed(() => (isResubmit.value ? '提交重填' : '�
 
 function resetDraft() {
   content.value = '';
-  selectedImageIds.value = [];
-  selectedVideoIds.value = [];
+  selectedImages.value = [];
+}
+
+function formatFileSize(size) {
+  if (size >= 1024 * 1024) {
+    return `${(size / 1024 / 1024).toFixed(1)}MB`;
+  }
+
+  return `${Math.max(1, Math.round(size / 1024))}KB`;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.addEventListener('load', () => {
+      resolve(String(reader.result ?? ''));
+    });
+    reader.addEventListener('error', () => {
+      reject(new Error('图片读取失败，请重新选择。'));
+    });
+    reader.readAsDataURL(file);
+  });
+}
+
+function validateImageFile(file) {
+  if (!allowedImageTypes.has(file.type)) {
+    return '仅支持 JPG、PNG、WebP 图片。';
+  }
+
+  if (file.size > maxImageSize) {
+    return `单张图片不能超过 ${maxImageSizeMb}MB。`;
+  }
+
+  return '';
+}
+
+async function handleImageChange(event) {
+  const files = Array.from(event.target.files ?? []);
+  event.target.value = '';
+
+  if (!files.length) {
+    return;
+  }
+
+  if (selectedImages.value.length + files.length > maxImageCount) {
+    errorMessage.value = `最多只能上传 ${maxImageCount} 张图片。`;
+    return;
+  }
+
+  for (const file of files) {
+    const validationMessage = validateImageFile(file);
+
+    if (validationMessage) {
+      errorMessage.value = validationMessage;
+      return;
+    }
+  }
+
+  const nextImages = [];
+
+  for (const file of files) {
+    nextImages.push({
+      file,
+      id: nextImageId,
+      previewUrl: await readFileAsDataUrl(file)
+    });
+    nextImageId += 1;
+  }
+
+  errorMessage.value = '';
+  selectedImages.value = [...selectedImages.value, ...nextImages];
+}
+
+function removeImage(id) {
+  selectedImages.value = selectedImages.value.filter((item) => item.id !== id);
+}
+
+async function uploadSelectedImages() {
+  const uploadedImages = [];
+
+  for (const item of selectedImages.value) {
+    const uploaded = await commonApi.uploadFile({
+      bizType: 'feedback_image',
+      fileName: item.file.name,
+      mimeType: item.file.type,
+      fileSize: item.file.size,
+      dataUrl: item.previewUrl
+    });
+
+    uploadedImages.push(uploaded);
+  }
+
+  return uploadedImages;
 }
 
 async function loadFeedback(targetActivityId = activityId.value) {
@@ -304,15 +400,17 @@ async function handleSubmit() {
   submitting.value = true;
   errorMessage.value = '';
 
-  const payload = {
-    content: trimmedContent,
-    imageFileIds: [...selectedImageIds.value],
-    videoFileIds: [...selectedVideoIds.value]
-  };
   const targetDetailPath = `/activities/${targetActivityId}/feedback`;
   const submitRequestId = ++latestSubmitRequestId;
 
   try {
+    const uploadedImages = await uploadSelectedImages();
+    const payload = {
+      content: trimmedContent,
+      imageFileIds: uploadedImages.map((item) => item.fileId),
+      videoFileIds: []
+    };
+
     if (isResubmit.value) {
       await memberApi.resubmitActivityFeedback(targetActivityId, payload);
     } else {
@@ -412,7 +510,7 @@ watch(activityId, (nextActivityId, previousActivityId) => {
   font-size: 0.9rem;
 }
 
-.feedback-write__option {
+.feedback-write__upload {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -421,6 +519,60 @@ watch(activityId, (nextActivityId, previousActivityId) => {
   border-radius: 0.9rem;
   background: #f8fafc;
   color: #334155;
+}
+
+.feedback-write__file-input {
+  width: 100%;
+}
+
+.feedback-write__preview-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.feedback-write__preview {
+  display: grid;
+  grid-template-columns: 5rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.9rem;
+  background: #f8fafc;
+}
+
+.feedback-write__preview-image {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+  background: #e2e8f0;
+}
+
+.feedback-write__preview-meta {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  color: #0f172a;
+}
+
+.feedback-write__preview-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feedback-write__preview-meta small {
+  color: #64748b;
+}
+
+.feedback-write__remove {
+  border: 0;
+  border-radius: 0.7rem;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  color: #b91c1c;
+  background: #fee2e2;
 }
 
 .feedback-write__hint {
@@ -465,5 +617,21 @@ watch(activityId, (nextActivityId, previousActivityId) => {
 .feedback-write__retry {
   background: #0f172a;
   color: #ffffff;
+}
+
+@media (max-width: 420px) {
+  .feedback-write__preview {
+    grid-template-columns: 4.25rem 1fr;
+  }
+
+  .feedback-write__preview-image {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+
+  .feedback-write__remove {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 </style>

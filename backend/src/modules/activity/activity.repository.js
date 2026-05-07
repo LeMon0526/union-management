@@ -291,6 +291,24 @@ export function findActivityFeedbackMedia(db, feedbackId) {
     .all(feedbackId);
 }
 
+export function findFileAssetsByIds(db, fileIds) {
+  if (!fileIds.length) {
+    return [];
+  }
+
+  const placeholders = fileIds.map(() => '?').join(', ');
+
+  return db
+    .prepare(
+      `
+        SELECT id, mime_type, file_size, status
+        FROM file_asset
+        WHERE id IN (${placeholders})
+      `
+    )
+    .all(...fileIds);
+}
+
 export function findFeedbackPointsSummary(db, { userId, feedbackId }) {
   const grantRow = db
     .prepare(

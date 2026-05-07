@@ -95,24 +95,26 @@
           >
             未提交图片
           </p>
-          <ul
+          <div
             v-else
-            class="admin-feedback-detail__list"
+            class="admin-feedback-detail__image-grid"
           >
-            <li
+            <a
               v-for="asset in imageAssets"
               :key="asset.key"
+              :href="asset.href"
+              class="admin-feedback-detail__image-link"
+              rel="noreferrer"
+              target="_blank"
             >
-              <a
-                :href="asset.href"
-                class="admin-feedback-detail__link"
-                rel="noreferrer"
-                target="_blank"
+              <img
+                :alt="`反馈图片 ${asset.index}`"
+                class="admin-feedback-detail__image"
+                :src="asset.href"
               >
-                {{ asset.label }}
-              </a>
-            </li>
-          </ul>
+              <span>{{ asset.label }}</span>
+            </a>
+          </div>
         </section>
 
         <section class="admin-feedback-detail__panel">
@@ -272,6 +274,7 @@ function normalizeAssets(items = [], kind) {
 
       return {
         href,
+        index: index + 1,
         key: `${kind}-${item?.fileId ?? index + 1}`,
         label: `${kind === 'image' ? '图片' : '视频'} ${index + 1}`
       };
@@ -497,6 +500,32 @@ onMounted(loadDetail);
 
 .admin-feedback-detail__link {
   color: #0f172a;
+}
+
+.admin-feedback-detail__image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.75rem;
+}
+
+.admin-feedback-detail__image-link {
+  display: grid;
+  gap: 0.45rem;
+  color: #0f172a;
+  text-decoration: none;
+}
+
+.admin-feedback-detail__image {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  object-fit: cover;
+  background: #e2e8f0;
+}
+
+.admin-feedback-detail__image-link span {
+  color: #475569;
+  font-size: 0.9rem;
 }
 
 .admin-feedback-detail__field {

@@ -562,7 +562,7 @@ describe('task 3 shared HTTP client', () => {
 });
 
 describe('task 4 member activity pages', () => {
-  test('submits first feedback with demo media and redirects to the feedback detail page', async () => {
+  test('uploads selected images before submitting first feedback and redirects to the feedback detail page', async () => {
     const fetchSpy = vi
       .fn()
       .mockResolvedValueOnce(
@@ -581,6 +581,15 @@ describe('task 4 member activity pages', () => {
       )
       .mockResolvedValueOnce(
         createJsonResponse({
+          fileId: 41,
+          fileName: '现场照片.jpg',
+          mimeType: 'image/jpeg',
+          fileSize: 1024,
+          url: 'data:image/jpeg;base64,aW1hZ2U='
+        })
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse({
           activityId: 3,
           feedbackId: 10,
           reviewStatus: 'pending',
@@ -591,10 +600,10 @@ describe('task 4 member activity pages', () => {
         createJsonResponse({
           content: '活动现场组织有序，互动体验很好。',
           feedbackId: 10,
-          images: [{ fileId: 4, url: '/uploads/feedback/member01-photo-1.jpg' }],
+          images: [{ fileId: 41, url: 'data:image/jpeg;base64,aW1hZ2U=' }],
           reviewStatus: 'pending',
           submittedAt: '2026-04-02 09:00:00',
-          videos: [{ fileId: 5, url: '/uploads/feedback/member01-video-1.mp4' }]
+          videos: []
         })
       );
     globalThis.fetch = fetchSpy;
@@ -604,23 +613,44 @@ describe('task 4 member activity pages', () => {
     await flushUi();
 
     expect(wrapper.text()).toContain('首次提交');
-    expect(wrapper.text()).toContain('演示图片 1');
-    expect(wrapper.text()).toContain('演示视频 1');
+    expect(wrapper.text()).toContain('上传图片');
+    expect(wrapper.text()).not.toContain('演示视频');
 
     await wrapper.get('textarea').setValue('活动现场组织有序，互动体验很好。');
-    await wrapper.get('input[type="checkbox"][value="4"]').setValue(true);
-    await wrapper.get('input[type="checkbox"][value="5"]').setValue(true);
+    const imageFile = new File(['image'], '现场照片.jpg', {
+      type: 'image/jpeg'
+    });
+    Object.defineProperty(imageFile, 'size', {
+      value: 1024
+    });
+    const fileInput = wrapper.get('input[type="file"]');
+    Object.defineProperty(fileInput.element, 'files', {
+      configurable: true,
+      value: [imageFile]
+    });
+    await fileInput.trigger('change');
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('现场照片.jpg');
+    });
     await wrapper.get('form').trigger('submit.prevent');
 
     await vi.waitFor(() => {
       expect(fetchSpy).toHaveBeenNthCalledWith(
         2,
+        '/api/common/uploads',
+        expect.objectContaining({
+          body: expect.stringContaining('"bizType":"feedback_image"'),
+          method: 'POST'
+        })
+      );
+      expect(fetchSpy).toHaveBeenNthCalledWith(
+        3,
         '/api/member/activities/3/feedback',
         expect.objectContaining({
           body: JSON.stringify({
             content: '活动现场组织有序，互动体验很好。',
-            imageFileIds: [4],
-            videoFileIds: [5]
+            imageFileIds: [41],
+            videoFileIds: []
           }),
           method: 'POST'
         })
@@ -678,6 +708,46 @@ describe('task 4 member activity pages', () => {
     expect(wrapper.get('button').attributes('disabled')).toBeUndefined();
   });
 
+  test('blocks oversized feedback images before upload', async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce(
+        createMockResponse(
+          {
+            message: 'Activity feedback not found'
+          },
+          {
+            status: 404,
+            statusText: 'Not Found',
+            headers: {
+              'content-type': 'application/json'
+            }
+          }
+        )
+      );
+    globalThis.fetch = fetchSpy;
+
+    const { wrapper } = await renderRoute('/activities/3/feedback/write');
+
+    await flushUi();
+
+    const imageFile = new File(['image'], '超大图片.jpg', {
+      type: 'image/jpeg'
+    });
+    Object.defineProperty(imageFile, 'size', {
+      value: 5 * 1024 * 1024 + 1
+    });
+    const fileInput = wrapper.get('input[type="file"]');
+    Object.defineProperty(fileInput.element, 'files', {
+      configurable: true,
+      value: [imageFile]
+    });
+    await fileInput.trigger('change');
+
+    expect(wrapper.text()).toContain('单张图片不能超过 5MB。');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   test('resubmits rejected feedback with a blank draft and redirects to the feedback detail page', async () => {
     const fetchSpy = vi
       .fn()
@@ -694,6 +764,15 @@ describe('task 4 member activity pages', () => {
       )
       .mockResolvedValueOnce(
         createJsonResponse({
+          fileId: 61,
+          fileName: '补充照片.jpg',
+          mimeType: 'image/jpeg',
+          fileSize: 1024,
+          url: 'data:image/jpeg;base64,aW1hZ2U='
+        })
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse({
           activityId: 3,
           feedbackId: 13,
           reviewStatus: 'pending',
@@ -704,10 +783,10 @@ describe('task 4 member activity pages', () => {
         createJsonResponse({
           content: '补充了更具体的现场感受。',
           feedbackId: 13,
-          images: [{ fileId: 6, url: '/uploads/feedback/member02-photo-1.jpg' }],
+          images: [{ fileId: 61, url: 'data:image/jpeg;base64,aW1hZ2U=' }],
           reviewStatus: 'pending',
           submittedAt: '2026-04-02 10:00:00',
-          videos: [{ fileId: 11, url: '/uploads/feedback/member02-resubmit-video-1.mp4' }]
+          videos: []
         })
       );
     globalThis.fetch = fetchSpy;
@@ -720,23 +799,43 @@ describe('task 4 member activity pages', () => {
 
     expect(wrapper.text()).toContain('请补充更多现场细节。');
     expect(wrapper.get('textarea').element.value).toBe('');
-    expect(wrapper.find('input[type="checkbox"][value="6"]').element.checked).toBe(false);
-    expect(wrapper.find('input[type="checkbox"][value="11"]').element.checked).toBe(false);
+    expect(wrapper.text()).toContain('上传图片');
 
     await wrapper.get('textarea').setValue('补充了更具体的现场感受。');
-    await wrapper.get('input[type="checkbox"][value="6"]').setValue(true);
-    await wrapper.get('input[type="checkbox"][value="11"]').setValue(true);
+    const imageFile = new File(['image'], '补充照片.jpg', {
+      type: 'image/jpeg'
+    });
+    Object.defineProperty(imageFile, 'size', {
+      value: 1024
+    });
+    const fileInput = wrapper.get('input[type="file"]');
+    Object.defineProperty(fileInput.element, 'files', {
+      configurable: true,
+      value: [imageFile]
+    });
+    await fileInput.trigger('change');
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('补充照片.jpg');
+    });
     await wrapper.get('form').trigger('submit.prevent');
 
     await vi.waitFor(() => {
       expect(fetchSpy).toHaveBeenNthCalledWith(
         2,
+        '/api/common/uploads',
+        expect.objectContaining({
+          body: expect.stringContaining('"bizType":"feedback_image"'),
+          method: 'POST'
+        })
+      );
+      expect(fetchSpy).toHaveBeenNthCalledWith(
+        3,
         '/api/member/activities/3/feedback/resubmit',
         expect.objectContaining({
           body: JSON.stringify({
             content: '补充了更具体的现场感受。',
-            imageFileIds: [6],
-            videoFileIds: [11]
+            imageFileIds: [61],
+            videoFileIds: []
           }),
           method: 'POST'
         })

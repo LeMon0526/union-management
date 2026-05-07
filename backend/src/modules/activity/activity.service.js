@@ -9,6 +9,7 @@ import {
   findSigninRecord,
   findLatestActivityFeedback,
   findActivityFeedbackMedia,
+  findFileAssetsByIds,
   findFeedbackPointsSummary,
   createActivityRegistration,
   incrementActivityRegisteredCount,
@@ -28,6 +29,9 @@ import {
   createActivityFeedback,
   createActivityFeedbackMedia
 } from './activity.repository.js';
+
+const feedbackImageMaxCount = 9;
+const allowedFeedbackImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function parsePagination(query) {
   const page = Number.parseInt(query.page ?? '1', 10);
@@ -521,6 +525,31 @@ function normalizeFileIdList(fileIds) {
     .filter((value) => !Number.isNaN(value) && value > 0);
 }
 
+function validateFeedbackImages(db, imageFileIds) {
+  const uniqueImageFileIds = [...new Set(imageFileIds)];
+
+  if (uniqueImageFileIds.length > feedbackImageMaxCount) {
+    const error = new Error(`Activity feedback supports at most ${feedbackImageMaxCount} images`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const assets = findFileAssetsByIds(db, uniqueImageFileIds);
+  const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+
+  for (const fileId of uniqueImageFileIds) {
+    const asset = assetById.get(fileId);
+
+    if (!asset || asset.status !== 'uploaded' || !allowedFeedbackImageTypes.has(asset.mime_type)) {
+      const error = new Error('Activity feedback images must reference uploaded image assets');
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  return uniqueImageFileIds;
+}
+
 function createFeedbackSubmission(
   db,
   userId,
@@ -576,8 +605,14 @@ function createFeedbackSubmission(
   }
 
   const content = body?.content?.trim() ?? '';
-  const imageFileIds = normalizeFileIdList(body?.imageFileIds);
+  const imageFileIds = validateFeedbackImages(db, normalizeFileIdList(body?.imageFileIds));
   const videoFileIds = normalizeFileIdList(body?.videoFileIds);
+
+  if (videoFileIds.length > 0) {
+    const error = new Error('Activity feedback video upload is not enabled yet');
+    error.statusCode = 400;
+    throw error;
+  }
 
   const transaction = db.transaction(() => {
     const signinRecord = findSigninRecord(db, {

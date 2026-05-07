@@ -26,7 +26,7 @@ describe('member feedback handlers', () => {
     closeDatabase(db);
   });
 
-  test('submits feedback with media and grants feedback points in the same transaction', async () => {
+  test('submits feedback with images and grants feedback points in the same transaction', async () => {
     const handler = createSubmitMemberActivityFeedbackHandler();
     const response = createMockResponse();
     const next = vi.fn();
@@ -37,7 +37,7 @@ describe('member feedback handlers', () => {
       body: {
         content: '活动组织紧凑，互动环节设计得很好。',
         imageFileIds: [4],
-        videoFileIds: [5]
+        videoFileIds: []
       },
       user: {
         id: 4
@@ -121,8 +121,7 @@ describe('member feedback handlers', () => {
       review_status: 'pending'
     });
     expect(mediaRows).toEqual([
-      { file_id: 4, media_type: 'image', sort: 1 },
-      { file_id: 5, media_type: 'video', sort: 2 }
+      { file_id: 4, media_type: 'image', sort: 1 }
     ]);
     expect(account).toMatchObject({
       available_points: 30,
@@ -208,6 +207,40 @@ describe('member feedback handlers', () => {
     expect(next.mock.calls[0][0]).toMatchObject({
       statusCode: 409,
       message: 'Activity feedback already submitted'
+    });
+  });
+
+  test('rejects feedback submission with video attachments while video upload is reserved', async () => {
+    const handler = createSubmitMemberActivityFeedbackHandler();
+    const response = createMockResponse();
+    const next = vi.fn();
+    const request = {
+      params: {
+        activityId: '1'
+      },
+      body: {
+        content: '图片反馈先行，视频暂不开放。',
+        imageFileIds: [4],
+        videoFileIds: [5]
+      },
+      user: {
+        id: 4
+      },
+      app: {
+        locals: {
+          db,
+          env
+        }
+      }
+    };
+
+    await handler(request, response, next);
+
+    expect(response.body).toBeNull();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0]).toMatchObject({
+      statusCode: 400,
+      message: 'Activity feedback video upload is not enabled yet'
     });
   });
 
@@ -305,7 +338,7 @@ describe('member feedback handlers', () => {
       body: {
         content: '重新补充真实活动感受。',
         imageFileIds: [6, 7],
-        videoFileIds: [11]
+        videoFileIds: []
       },
       user: {
         id: 3
@@ -380,8 +413,7 @@ describe('member feedback handlers', () => {
     });
     expect(mediaRows).toEqual([
       { file_id: 6, media_type: 'image', sort: 1 },
-      { file_id: 7, media_type: 'image', sort: 2 },
-      { file_id: 11, media_type: 'video', sort: 3 }
+      { file_id: 7, media_type: 'image', sort: 2 }
     ]);
     expect(account).toMatchObject({
       available_points: 30,

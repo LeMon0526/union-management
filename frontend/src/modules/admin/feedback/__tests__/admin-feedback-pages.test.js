@@ -219,6 +219,9 @@ describe('admin feedback detail page', () => {
     expect(wrapper.text()).toContain('通过');
     expect(wrapper.text()).toContain('提交驳回');
     expect(wrapper.text()).toContain('驳回：内容过于笼统，请补充现场细节。');
+    const image = wrapper.find('img[src="/uploads/feedback/member02-photo-2.jpg"]');
+    expect(image.exists()).toBe(true);
+    expect(image.attributes('alt')).toBe('反馈图片 1');
   });
 
   test('shows validation when rejecting pending feedback without a reason', async () => {
