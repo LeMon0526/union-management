@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue';
 
 const STORAGE_KEY = 'union-management.session.user-id';
-const DEFAULT_USER_ID = '2';
+const DEFAULT_USER_ID = '1';
 
 const demoUsers = [
   {
@@ -34,11 +34,22 @@ const demoUsers = [
 const userById = new Map(demoUsers.map((user) => [user.userId, user]));
 
 function getDefaultStorage() {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  const storage = typeof window !== 'undefined' ? window.localStorage : null;
+
+  if (!isStorageLike(storage)) {
     return null;
   }
 
-  return window.localStorage;
+  return storage;
+}
+
+function isStorageLike(storage) {
+  return Boolean(
+    storage &&
+      typeof storage.getItem === 'function' &&
+      typeof storage.setItem === 'function' &&
+      typeof storage.removeItem === 'function'
+  );
 }
 
 function getInitialUserId(storage) {

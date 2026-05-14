@@ -16,22 +16,6 @@
       </p>
     </section>
 
-    <label class="me-page__switch">
-      <span>切换身份</span>
-      <select
-        :value="selectedUserId"
-        @change="handleSwitch"
-      >
-        <option
-          v-for="user in users"
-          :key="user.userId"
-          :value="user.userId"
-        >
-          {{ user.name }}
-        </option>
-      </select>
-    </label>
-
     <div
       v-if="currentUser?.isAdmin"
       class="me-page__admin-links"
@@ -83,18 +67,11 @@ const props = defineProps({
   }
 });
 
-const users = computed(() => props.session.users ?? []);
 const currentUser = computed(() => props.session.currentUser.value ?? null);
-const selectedUserId = computed(() => props.session.selectedUserId.value);
-
-function handleSwitch(event) {
-  props.session.setUserId(event.target.value);
-}
 </script>
 
 <style scoped>
 .me-page__identity,
-.me-page__switch,
 .me-page__admin-links,
 .me-page__admin-entry {
   display: grid;
@@ -117,17 +94,6 @@ function handleSwitch(event) {
   color: #0f172a;
   font-size: 1.1rem;
   font-weight: 700;
-}
-
-.me-page__switch {
-  color: #0f172a;
-}
-
-.me-page__switch select {
-  border: 1px solid #cbd5e1;
-  border-radius: 0.75rem;
-  padding: 0.7rem 0.85rem;
-  font: inherit;
 }
 
 .me-page__admin-entry {

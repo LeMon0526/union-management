@@ -22,21 +22,6 @@
             </StatusBadge>
           </div>
         </div>
-
-        <div
-          class="app-shell__session-switcher"
-          aria-label="切换身份"
-        >
-          <button
-            v-for="user in session.users"
-            :key="user.userId"
-            :class="['app-shell__session-button', { 'is-active': user.userId === selectedUserId }]"
-            type="button"
-            @click="session.setUserId(user.userId)"
-          >
-            {{ user.name }}
-          </button>
-        </div>
       </section>
     </header>
 
@@ -84,7 +69,6 @@ import StatusBadge from '../shared/components/status-badge.vue';
 import { session } from '../shared/stores/session.js';
 
 const currentUser = computed(() => session.currentUser.value);
-const selectedUserId = computed(() => session.selectedUserId.value);
 </script>
 
 <style src="./app-shell.css"></style>

@@ -11,8 +11,9 @@ export function errorHandler(err, req, res, next) {
   }
 
   const statusCode = err.statusCode ?? 500;
+  const message = statusCode >= 500 ? '服务暂时不可用，请稍后重试' : err.message ?? '请求处理失败';
 
   res.status(statusCode).json({
-    message: err.message ?? 'Internal Server Error'
+    message
   });
 }

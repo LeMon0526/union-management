@@ -134,14 +134,49 @@ function extractErrorMessage(body) {
   return body.message ?? body.error ?? body.detail ?? '';
 }
 
+function getFallbackErrorMessage(status) {
+  if (status === 400) {
+    return '提交内容有误，请检查后重试';
+  }
+
+  if (status === 401) {
+    return '登录状态已失效，请重新登录';
+  }
+
+  if (status === 403) {
+    return '当前账号没有权限执行此操作';
+  }
+
+  if (status === 404) {
+    return '未找到相关数据';
+  }
+
+  if (status === 409) {
+    return '当前状态不支持此操作，请刷新后重试';
+  }
+
+  if (status === 422) {
+    return '提交内容不符合要求，请检查后重试';
+  }
+
+  if (status >= 500) {
+    return '服务暂时不可用，请稍后重试';
+  }
+
+  return '请求失败，请稍后重试';
+}
+
 function createHttpError(response, body) {
   const detail = extractErrorDetail(body);
-  const detailMessage = extractErrorMessage(detail);
+  const detailMessage = detail && typeof detail === 'object' ? extractErrorMessage(detail) : '';
   const baseMessage = `Request failed with status ${response.status}`;
   const statusText = response.statusText ? ` ${response.statusText}` : '';
-  const detailSuffix = detailMessage ? `: ${detailMessage}` : '';
-  const error = new Error(`${baseMessage}${statusText}${detailSuffix}`);
+  const debugDetail = typeof detail === 'string' ? detail : detailMessage;
+  const detailSuffix = debugDetail ? `: ${debugDetail}` : '';
+  const debugMessage = `${baseMessage}${statusText}${detailSuffix}`;
+  const error = new Error(detailMessage || getFallbackErrorMessage(response.status));
 
+  error.debugMessage = debugMessage;
   error.status = response.status;
   error.statusText = response.statusText;
   error.details = detail;

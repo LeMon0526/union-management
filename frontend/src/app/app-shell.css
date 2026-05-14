@@ -91,28 +91,6 @@ textarea {
   color: #111827;
 }
 
-.app-shell__session-switcher {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.app-shell__session-button {
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  border-radius: 999px;
-  padding: 0.45rem 0.75rem;
-  background: #ffffff;
-  color: #334155;
-  cursor: pointer;
-}
-
-.app-shell__session-button.is-active {
-  border-color: #2563eb;
-  background: #dbeafe;
-  color: #1d4ed8;
-  font-weight: 700;
-}
-
 .app-shell__main {
   min-height: 0;
 }

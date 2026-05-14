@@ -17,6 +17,7 @@ let activeWrapper = null;
 async function flushUi() {
   await Promise.resolve();
   await nextTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 async function flushReload() {
