@@ -78,7 +78,18 @@ test('does not attach global listeners until the router is started', async () =>
   expect(addEventListenerSpy).toHaveBeenCalledWith('popstate', expect.any(Function));
 });
 
-test('switches identity through the me page control and updates the admin entry', async () => {
+test('does not expose identity switching on the me page', async () => {
+  const { wrapper } = await renderRoute('/me', { userId: '2' });
+
+  expect(wrapper.text()).toContain('张三');
+  expect(wrapper.find('select').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('切换身份');
+  expect(wrapper.text()).not.toContain('活动管理');
+  expect(wrapper.text()).not.toContain('奖品管理');
+  expect(wrapper.text()).not.toContain('兑换管理');
+});
+
+test('shows admin entries for admin users on the me page', async () => {
   const { router, wrapper } = await renderRoute('/me', { userId: '1' });
 
   expect(router.currentRoute.value.fullPath).toBe('/me');
@@ -86,14 +97,6 @@ test('switches identity through the me page control and updates the admin entry'
   expect(wrapper.text()).toContain('活动管理');
   expect(wrapper.text()).toContain('奖品管理');
   expect(wrapper.text()).toContain('兑换管理');
-
-  await wrapper.find('select').setValue('2');
-  await flushUi();
-
-  expect(wrapper.text()).toContain('张三');
-  expect(wrapper.text()).not.toContain('活动管理');
-  expect(wrapper.text()).not.toContain('奖品管理');
-  expect(wrapper.text()).not.toContain('兑换管理');
 });
 
 test('shows points admin entries for admin users on the me page', async () => {

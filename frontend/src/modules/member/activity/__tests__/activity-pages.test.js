@@ -513,13 +513,37 @@ describe('task 3 shared HTTP client', () => {
     });
 
     await expect(request('/api/member/activities/999')).rejects.toMatchObject({
-      message: expect.stringContaining('活动不存在'),
+      message: '活动不存在',
+      debugMessage: 'Request failed with status 404 Not Found: 活动不存在',
       status: 404,
       statusText: 'Not Found',
       details: {
         message: '活动不存在',
         error: 'not_found'
       }
+    });
+  });
+
+  test('uses friendly fallback messages instead of exposing HTTP status text', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(
+      createMockResponse('<pre>TypeError: Cannot read properties of undefined</pre>', {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: {
+          'content-type': 'text/html'
+        }
+      })
+    );
+    const request = createHttpClient({
+      baseUrl: 'http://localhost:3000',
+      fetchImpl: fetchSpy,
+      getUserId: () => '3'
+    });
+
+    await expect(request('/api/member/activities')).rejects.toMatchObject({
+      message: '服务暂时不可用，请稍后重试',
+      debugMessage: expect.stringContaining('Request failed with status 500 Internal Server Error'),
+      status: 500
     });
   });
 
